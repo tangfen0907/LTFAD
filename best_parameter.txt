@@ -1,0 +1,198 @@
+Best parameter record, global-AP baseline only, updated 2026-06-10
+
+Notes:
+- Metrics below are PA metrics unless explicitly stated otherwise.
+- This file keeps one baseline configuration per dataset.
+- Most sections use global prototype AP: ap_loss_mode=prototype_anchor.
+- SKAB and SensorScope are kept as no-AP baselines because those were the recorded best baseline configs.
+- anormly_ratio is the threshold ratio. Keep it to at most 3 decimal places.
+- AP loss weight can be smaller than 0.001; it is not the threshold.
+- Common defaults unless overridden: seed=42, mode=train, threshold_source=train, lr=0.0002,
+  prototype_init_mode=random, prototype_top_k=3, prototype_kmeans_backend=torch_chunked.
+
+
+[SKAB]
+PA_Accuracy = 0.999824
+PA_Precision = 0.999500
+PA_Recall = 1.000000
+PA_F1 = 0.999750
+VUS_ROC = 0.957243
+VUS_PR = 0.974194
+AP = no, ap_loss_mode=none, ap_loss_weight=0.0
+config = flatten, win_size=20, step=1, batch_size=128, prototype_k=80, flatten_conv_channels=64, flatten_use_half_context=False, prototype_weight_mode=temperature, prototype_weight_temperature=0.02, pretrain_encoder_epochs=5, num_epochs=20, local_loss_weight=1.0, prototype_loss_weight=1.0, prototype_consistency_weight=0.1, score_source=diff, score_agg=max, anormly_ratio=0.996
+command = python main.py --dataset SKAB --win_size 20 --step 1 --batch_size 128 --num_epochs 20 --pretrain_encoder_epochs 5 --lr 0.0002 --anormly_ratio 0.996 --threshold_source train --prototype_mode flatten --flatten_conv_channels 64 --prototype_k 80 --prototype_top_k 3 --prototype_weight_mode temperature --prototype_weight_temperature 0.02 --prototype_init_mode random --local_loss_weight 1.0 --prototype_loss_weight 1.0 --prototype_consistency_weight 0.1 --score_source diff --score_agg max --ap_loss_mode none --ap_loss_weight 0.0
+
+
+[GECCO]
+PA_Accuracy = 0.994643
+PA_Precision = 0.876310
+PA_Recall = 0.572603
+PA_F1 = 0.692626
+VUS_ROC = 0.586700
+VUS_PR = 0.547738
+AP = global prototype AP, ap_loss_mode=prototype_anchor, ap_loss_weight=0.001, ap_temperature=1.0
+config = flatten, win_size=10, step=1, batch_size=128, prototype_k=50, flatten_conv_channels=64, flatten_use_half_context=False, prototype_weight_mode=learned_linear, prototype_weight_temperature=1.0, pretrain_encoder_epochs=0, num_epochs=10, local_loss_weight=1.0, prototype_loss_weight=1.0, prototype_consistency_weight=0.0, score_source=diff, score_agg=max, eval_score_agg=max, anormly_ratio=0.995
+command = python main.py --dataset GECCO --win_size 10 --step 1 --batch_size 128 --num_epochs 10 --pretrain_encoder_epochs 0 --lr 0.0002 --anormly_ratio 0.995 --threshold_source train --prototype_mode flatten --flatten_conv_channels 64 --prototype_k 50 --prototype_top_k 3 --prototype_weight_mode learned_linear --prototype_weight_temperature 1.0 --prototype_init_mode random --local_loss_weight 1.0 --prototype_loss_weight 1.0 --prototype_consistency_weight 0.0 --score_source diff --score_agg max --eval_score_agg max --ap_loss_mode prototype_anchor --ap_loss_weight 0.001 --ap_temperature 1.0
+
+
+[PUMP]
+PA_Accuracy = 0.998842
+PA_Precision = 0.977288
+PA_Recall = 0.999770
+PA_F1 = 0.988401
+VUS_ROC = 0.987953
+VUS_PR = 0.978187
+AP = global prototype AP, ap_loss_mode=prototype_anchor, ap_loss_weight=0.001, ap_temperature=1.0
+config = flatten, win_size=10, step=1, batch_size=128, prototype_k=80, flatten_conv_channels=64, flatten_use_half_context=False, prototype_weight_mode=learned_linear, prototype_weight_temperature=1.0, pretrain_encoder_epochs=2, num_epochs=10, local_loss_weight=1.0, prototype_loss_weight=1.0, prototype_consistency_weight=0.0, score_source=diff, score_agg=top2_mean, anormly_ratio=0.999
+command = python main.py --dataset PUMP --win_size 10 --step 1 --batch_size 128 --num_epochs 10 --pretrain_encoder_epochs 2 --lr 0.0002 --anormly_ratio 0.999 --threshold_source train --prototype_mode flatten --flatten_conv_channels 64 --prototype_k 80 --prototype_top_k 3 --prototype_weight_mode learned_linear --prototype_weight_temperature 1.0 --prototype_init_mode random --local_loss_weight 1.0 --prototype_loss_weight 1.0 --prototype_consistency_weight 0.0 --score_source diff --score_agg top2_mean --ap_loss_mode prototype_anchor --ap_loss_weight 0.001 --ap_temperature 1.0
+
+
+[HAI]
+PA_Accuracy = 0.992943
+PA_Precision = 0.920440
+PA_Recall = 0.954713
+PA_F1 = 0.937263
+VUS_ROC = 0.878784
+VUS_PR = 0.856679
+AP = global prototype AP, ap_loss_mode=prototype_anchor, ap_loss_weight=0.001, ap_temperature=1.0
+config = flatten, win_size=10, step=1, batch_size=128, prototype_k=50, flatten_conv_channels=64, flatten_use_half_context=False, prototype_weight_mode=learned_linear, prototype_weight_temperature=1.0, pretrain_encoder_epochs=0, num_epochs=5, local_loss_weight=1.0, prototype_loss_weight=1.0, prototype_consistency_weight=0.0, score_source=diff, score_agg=max, anormly_ratio=0.994
+command = python main.py --dataset HAI --win_size 10 --step 1 --batch_size 128 --num_epochs 5 --pretrain_encoder_epochs 0 --lr 0.0002 --anormly_ratio 0.994 --threshold_source train --prototype_mode flatten --flatten_conv_channels 64 --prototype_k 50 --prototype_top_k 3 --prototype_weight_mode learned_linear --prototype_weight_temperature 1.0 --prototype_init_mode random --local_loss_weight 1.0 --prototype_loss_weight 1.0 --prototype_consistency_weight 0.0 --score_source diff --score_agg max --ap_loss_mode prototype_anchor --ap_loss_weight 0.001 --ap_temperature 1.0
+
+
+[WaDi]
+PA_Accuracy = 0.993185
+PA_Precision = 0.944290
+PA_Recall = 0.912926
+PA_F1 = 0.928343
+VUS_ROC = 0.839285
+VUS_PR = 0.821950
+AP = global prototype AP, ap_loss_mode=prototype_anchor, ap_loss_weight=0.005, ap_temperature=1.0
+config = flatten, win_size=10, step=1, batch_size=128, prototype_k=80, flatten_conv_channels=64, flatten_use_half_context=False, prototype_weight_mode=learned_linear, prototype_weight_temperature=1.0, pretrain_encoder_epochs=0, num_epochs=10, local_loss_weight=1.0, prototype_loss_weight=1.0, prototype_consistency_weight=0.0, score_source=diff, score_agg=top3_mean, anormly_ratio=0.997
+command = python main.py --dataset WaDi --win_size 10 --step 1 --batch_size 128 --num_epochs 10 --pretrain_encoder_epochs 0 --lr 0.0002 --anormly_ratio 0.997 --threshold_source train --prototype_mode flatten --flatten_conv_channels 64 --prototype_k 80 --prototype_top_k 3 --prototype_weight_mode learned_linear --prototype_weight_temperature 1.0 --prototype_init_mode random --local_loss_weight 1.0 --prototype_loss_weight 1.0 --prototype_consistency_weight 0.0 --score_source diff --score_agg top3_mean --ap_loss_mode prototype_anchor --ap_loss_weight 0.005 --ap_temperature 1.0
+
+
+[Genesis]
+PA_Accuracy = 0.999072
+PA_Precision = 0.923077
+PA_Recall = 0.960000
+PA_F1 = 0.941176
+VUS_ROC = 0.709083
+VUS_PR = 0.677886
+AP = global prototype AP, ap_loss_mode=prototype_anchor, ap_loss_weight=0.0005, ap_temperature=1.0
+config = flatten, win_size=20, step=1, batch_size=128, prototype_k=50, flatten_conv_channels=64, flatten_use_half_context=False, prototype_weight_mode=learned_linear, prototype_weight_temperature=1.0, pretrain_encoder_epochs=0, num_epochs=20, local_loss_weight=0.5, prototype_loss_weight=1.0, prototype_consistency_weight=0.0, score_source=diff, score_agg=max, anormly_ratio=0.999
+command = python main.py --dataset Genesis --win_size 20 --step 1 --batch_size 128 --num_epochs 20 --pretrain_encoder_epochs 0 --lr 0.0002 --anormly_ratio 0.999 --threshold_source train --prototype_mode flatten --flatten_conv_channels 64 --prototype_k 50 --prototype_top_k 3 --prototype_weight_mode learned_linear --prototype_weight_temperature 1.0 --prototype_init_mode random --local_loss_weight 0.5 --prototype_loss_weight 1.0 --prototype_consistency_weight 0.0 --score_source diff --score_agg max --ap_loss_mode prototype_anchor --ap_loss_weight 0.0005 --ap_temperature 1.0
+
+
+[SMAP]
+PA_Accuracy = 0.968412
+PA_Precision = 0.881570
+PA_Recall = 0.869917
+PA_F1 = 0.875705
+VUS_ROC = 0.842388
+VUS_PR = 0.812594
+AP = global prototype AP, ap_loss_mode=prototype_anchor, ap_loss_weight=0.001, ap_temperature=1.0
+config = per_variable, win_size=20, step=1, batch_size=128, prototype_k=100, flatten_conv_channels=64, flatten_use_half_context=False, prototype_weight_mode=learned_linear, prototype_weight_temperature=1.0, pretrain_encoder_epochs=0, num_epochs=5, local_loss_weight=1.0, prototype_loss_weight=1.0, prototype_consistency_weight=0.1, score_source=diff, score_agg=max, anormly_ratio=0.975
+command = python main.py --dataset SMAP --win_size 20 --step 1 --batch_size 128 --num_epochs 5 --pretrain_encoder_epochs 0 --lr 0.0002 --anormly_ratio 0.975 --threshold_source train --prototype_mode per_variable --flatten_conv_channels 64 --prototype_k 100 --prototype_top_k 3 --prototype_weight_mode learned_linear --prototype_weight_temperature 1.0 --prototype_init_mode random --local_loss_weight 1.0 --prototype_loss_weight 1.0 --prototype_consistency_weight 0.1 --score_source diff --score_agg max --ap_loss_mode prototype_anchor --ap_loss_weight 0.001 --ap_temperature 1.0
+
+
+[SWAT]
+PA_Accuracy = 0.918850
+PA_Precision = 0.652007
+PA_Recall = 0.711118
+PA_F1 = 0.680281
+VUS_ROC = 0.567743
+VUS_PR = 0.471616
+AP = global prototype AP, ap_loss_mode=prototype_anchor, ap_loss_weight=0.003, ap_temperature=1.0
+config = flatten, win_size=10, step=1, batch_size=128, prototype_k=50, flatten_conv_channels=64, flatten_use_half_context=False, prototype_weight_mode=learned_linear, prototype_weight_temperature=1.0, pretrain_encoder_epochs=0, num_epochs=5, local_loss_weight=1.0, prototype_loss_weight=1.0, prototype_consistency_weight=0.0, score_source=diff, score_agg=top3_mean, anormly_ratio=0.999
+command = python main.py --dataset SWAT --win_size 10 --step 1 --batch_size 128 --num_epochs 5 --pretrain_encoder_epochs 0 --lr 0.0002 --anormly_ratio 0.999 --threshold_source train --prototype_mode flatten --flatten_conv_channels 64 --prototype_k 50 --prototype_top_k 3 --prototype_weight_mode learned_linear --prototype_weight_temperature 1.0 --prototype_init_mode random --local_loss_weight 1.0 --prototype_loss_weight 1.0 --prototype_consistency_weight 0.0 --score_source diff --score_agg top3_mean --ap_loss_mode prototype_anchor --ap_loss_weight 0.003 --ap_temperature 1.0
+
+
+[PSM]
+PA_Accuracy = 0.968595
+PA_Precision = 0.919880
+PA_Recall = 0.971494
+PA_F1 = 0.944983
+VUS_ROC = 0.864122
+VUS_PR = 0.881729
+AP = global prototype AP, ap_loss_mode=prototype_anchor, ap_loss_weight=0.003, ap_temperature=1.0
+config = flatten, win_size=20, step=1, batch_size=128, prototype_k=80, flatten_conv_channels=96, flatten_use_half_context=False, prototype_weight_mode=learned_linear, prototype_weight_temperature=1.0, pretrain_encoder_epochs=0, num_epochs=10, local_loss_weight=1.0, prototype_loss_weight=1.0, prototype_consistency_weight=0.0, score_source=diff, score_agg=top3_mean, anormly_ratio=0.979
+command = python main.py --dataset PSM --win_size 20 --step 1 --batch_size 128 --num_epochs 10 --pretrain_encoder_epochs 0 --lr 0.0002 --anormly_ratio 0.979 --threshold_source train --prototype_mode flatten --flatten_conv_channels 96 --prototype_k 80 --prototype_top_k 3 --prototype_weight_mode learned_linear --prototype_weight_temperature 1.0 --prototype_init_mode random --local_loss_weight 1.0 --prototype_loss_weight 1.0 --prototype_consistency_weight 0.0 --score_source diff --score_agg top3_mean --ap_loss_mode prototype_anchor --ap_loss_weight 0.003 --ap_temperature 1.0
+
+
+[MSL]
+PA_Accuracy = 0.977875
+PA_Precision = 0.866794
+PA_Recall = 0.933428
+PA_F1 = 0.898878
+VUS_ROC = 0.844652
+VUS_PR = 0.812227
+AP = global prototype AP, ap_loss_mode=prototype_anchor, ap_loss_weight=0.001, ap_temperature=1.0
+config = flatten, win_size=10, step=1, batch_size=128, prototype_k=100, flatten_conv_channels=64, flatten_use_half_context=False, prototype_weight_mode=temperature, prototype_weight_temperature=0.05, pretrain_encoder_epochs=0, num_epochs=10, local_loss_weight=1.0, prototype_loss_weight=1.0, prototype_consistency_weight=0.0, score_source=diff, score_agg=max, anormly_ratio=0.987
+command = python main.py --dataset MSL --win_size 10 --step 1 --batch_size 128 --num_epochs 10 --pretrain_encoder_epochs 0 --lr 0.0002 --anormly_ratio 0.987 --threshold_source train --prototype_mode flatten --flatten_conv_channels 64 --prototype_k 100 --prototype_top_k 3 --prototype_weight_mode temperature --prototype_weight_temperature 0.05 --prototype_init_mode random --local_loss_weight 1.0 --prototype_loss_weight 1.0 --prototype_consistency_weight 0.0 --score_source diff --score_agg max --ap_loss_mode prototype_anchor --ap_loss_weight 0.001 --ap_temperature 1.0
+
+
+[SMD]
+PA_Accuracy = 0.984136
+PA_Precision = 0.853927
+PA_Recall = 0.745924
+PA_F1 = 0.796280
+VUS_ROC = 0.633910
+VUS_PR = 0.594583
+AP = global prototype AP, ap_loss_mode=prototype_anchor, ap_loss_weight=0.005, ap_temperature=1.0
+config = per_variable, win_size=20, step=1, batch_size=128, prototype_k=50, flatten_conv_channels=64, flatten_use_half_context=False, prototype_weight_mode=learned_linear, prototype_weight_temperature=1.0, pretrain_encoder_epochs=0, num_epochs=5, local_loss_weight=1.0, prototype_loss_weight=1.0, prototype_consistency_weight=0.1, score_source=diff, score_agg=top3_mean, anormly_ratio=0.998
+command = python main.py --dataset SMD --win_size 20 --step 1 --batch_size 128 --num_epochs 5 --pretrain_encoder_epochs 0 --lr 0.0002 --anormly_ratio 0.998 --threshold_source train --prototype_mode per_variable --flatten_conv_channels 64 --prototype_k 50 --prototype_top_k 3 --prototype_weight_mode learned_linear --prototype_weight_temperature 1.0 --prototype_init_mode random --local_loss_weight 1.0 --prototype_loss_weight 1.0 --prototype_consistency_weight 0.1 --score_source diff --score_agg top3_mean --ap_loss_mode prototype_anchor --ap_loss_weight 0.005 --ap_temperature 1.0
+
+
+[Dodgers]
+PA_Accuracy = 0.956824
+PA_Precision = 0.736573
+PA_Recall = 0.872727
+PA_F1 = 0.798890
+VUS_ROC = 0.782257
+VUS_PR = 0.741956
+AP = global prototype AP, ap_loss_mode=prototype_anchor, ap_loss_weight=0.0002, ap_temperature=1.0
+config = flatten, win_size=10, step=1, batch_size=128, prototype_k=50, flatten_conv_channels=64, flatten_use_half_context=True, prototype_weight_mode=learned_linear, prototype_weight_temperature=1.0, pretrain_encoder_epochs=0, num_epochs=10, local_loss_weight=1.0, prototype_loss_weight=1.0, prototype_consistency_weight=0.0, score_source=proto, score_agg=max, anormly_ratio=0.971
+command = python main.py --dataset Dodgers --win_size 10 --step 1 --batch_size 128 --num_epochs 10 --pretrain_encoder_epochs 0 --lr 0.0002 --anormly_ratio 0.971 --threshold_source train --prototype_mode flatten --flatten_conv_channels 64 --flatten_use_half_context true --prototype_k 50 --prototype_top_k 3 --prototype_weight_mode learned_linear --prototype_weight_temperature 1.0 --prototype_init_mode random --local_loss_weight 1.0 --prototype_loss_weight 1.0 --prototype_consistency_weight 0.0 --score_source proto --score_agg max --ap_loss_mode prototype_anchor --ap_loss_weight 0.0002 --ap_temperature 1.0
+
+
+[ECG]
+PA_F1 = 0.965999
+AP = global prototype AP, ap_loss_mode=prototype_anchor, ap_loss_weight=0.001, ap_temperature=1.0
+config = flatten, win_size=10, step=1, batch_size=256, prototype_k=50, flatten_conv_channels=64, flatten_use_half_context=False, prototype_weight_mode=learned_linear, prototype_weight_temperature=1.0, pretrain_encoder_epochs=0, num_epochs=5, local_loss_weight=1.0, prototype_loss_weight=1.0, prototype_consistency_weight=0.0, score_source=diff, score_agg=top3_mean, eval_score_agg=max, anormly_ratio=0.990
+command = python main.py --dataset ECG --win_size 10 --step 1 --batch_size 256 --num_epochs 5 --pretrain_encoder_epochs 0 --lr 0.0002 --anormly_ratio 0.990 --threshold_source train --prototype_mode flatten --flatten_conv_channels 64 --prototype_k 50 --prototype_top_k 3 --prototype_weight_mode learned_linear --prototype_weight_temperature 1.0 --prototype_init_mode random --local_loss_weight 1.0 --prototype_loss_weight 1.0 --prototype_consistency_weight 0.0 --score_source diff --score_agg top3_mean --eval_score_agg max --ap_loss_mode prototype_anchor --ap_loss_weight 0.001 --ap_temperature 1.0
+
+
+[NAB]
+PA_Accuracy = 0.999559
+PA_Precision = 0.996479
+PA_Recall = 1.000000
+PA_F1 = 0.998236
+VUS_ROC = 0.966162
+VUS_PR = 0.969266
+AP = global prototype AP, ap_loss_mode=prototype_anchor, ap_loss_weight=0.001, ap_temperature=1.0
+config = flatten, win_size=10, step=1, batch_size=128, prototype_k=50, flatten_conv_channels=64, flatten_use_half_context=False, prototype_weight_mode=learned_linear, prototype_weight_temperature=1.0, pretrain_encoder_epochs=0, num_epochs=10, local_loss_weight=1.0, prototype_loss_weight=1.0, prototype_consistency_weight=0.0, score_source=diff, score_agg=max, anormly_ratio=0.998
+command = python main.py --dataset NAB --win_size 10 --step 1 --batch_size 128 --num_epochs 10 --pretrain_encoder_epochs 0 --lr 0.0002 --anormly_ratio 0.998 --threshold_source train --prototype_mode flatten --flatten_conv_channels 64 --prototype_k 50 --prototype_top_k 3 --prototype_weight_mode learned_linear --prototype_weight_temperature 1.0 --prototype_init_mode random --local_loss_weight 1.0 --prototype_loss_weight 1.0 --prototype_consistency_weight 0.0 --score_source diff --score_agg max --ap_loss_mode prototype_anchor --ap_loss_weight 0.001 --ap_temperature 1.0
+
+
+[SensorScope]
+PA_Accuracy = 0.992915
+PA_Precision = 0.968063
+PA_Recall = 1.000000
+PA_F1 = 0.983772
+VUS_ROC = 0.961928
+VUS_PR = 0.959068
+AP = no, ap_loss_mode=none, ap_loss_weight=0.0
+config = flatten, win_size=10, step=1, batch_size=128, prototype_k=50, flatten_conv_channels=64, flatten_use_half_context=False, prototype_weight_mode=learned_linear, prototype_weight_temperature=1.0, pretrain_encoder_epochs=2, num_epochs=10, local_loss_weight=1.0, prototype_loss_weight=0.0, prototype_consistency_weight=0.0, score_source=local, score_agg=max, anormly_ratio=0.992
+command = python main.py --dataset SensorScope --win_size 10 --step 1 --batch_size 128 --num_epochs 10 --pretrain_encoder_epochs 2 --lr 0.0002 --anormly_ratio 0.992 --threshold_source train --prototype_mode flatten --flatten_conv_channels 64 --prototype_k 50 --prototype_top_k 3 --prototype_weight_mode learned_linear --prototype_weight_temperature 1.0 --prototype_init_mode random --local_loss_weight 1.0 --prototype_loss_weight 0.0 --prototype_consistency_weight 0.0 --score_source local --score_agg max --ap_loss_mode none --ap_loss_weight 0.0
+
+
+[SVDB]
+PA_Accuracy = 0.996071
+PA_Precision = 0.915709
+PA_Recall = 0.861779
+PA_F1 = 0.887926
+VUS_ROC = 0.825391
+VUS_PR = 0.787967
+AP = global prototype AP, ap_loss_mode=prototype_anchor, ap_loss_weight=0.001, ap_temperature=1.0
+config = flatten, win_size=10, step=1, batch_size=256, prototype_k=50, flatten_conv_channels=64, flatten_use_half_context=False, prototype_weight_mode=learned_linear, prototype_weight_temperature=1.0, pretrain_encoder_epochs=0, num_epochs=5, local_loss_weight=1.0, prototype_loss_weight=1.0, prototype_consistency_weight=0.0, score_source=diff, score_agg=max, anormly_ratio=0.991
+command = python main.py --dataset SVDB --win_size 10 --step 1 --batch_size 256 --num_epochs 5 --pretrain_encoder_epochs 0 --lr 0.0002 --anormly_ratio 0.991 --threshold_source train --prototype_mode flatten --flatten_conv_channels 64 --prototype_k 50 --prototype_top_k 3 --prototype_weight_mode learned_linear --prototype_weight_temperature 1.0 --prototype_init_mode random --local_loss_weight 1.0 --prototype_loss_weight 1.0 --prototype_consistency_weight 0.0 --score_source diff --score_agg max --ap_loss_mode prototype_anchor --ap_loss_weight 0.001 --ap_temperature 1.0

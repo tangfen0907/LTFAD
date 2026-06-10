@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Dataset files
+dataset/*
+!dataset/README.md
+data/
+*.npy
+*.npz
+*.mat
+*.h5
+*.hdf5
+
+# Results / logs / checkpoints
+result/
+run_logs/
+checkpoints/
+*.pt
+*.pth
+*.ckpt
+*.log
+
+# Build
+dist/
+build/
+*.egg-info/
+
+# Experiment tables
+*.xlsx
+~$*.xlsx
+
+# IDE
+.vscode/
+.idea/
+
+# System
+.DS_Store
+Thumbs.db
