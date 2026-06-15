@@ -1,26 +1,57 @@
-Best parameter record, global-AP baseline only, updated 2026-06-10
+Best parameter record, historical baseline only, updated 2026-06-14
 
 Notes:
 - Metrics below are PA metrics unless explicitly stated otherwise.
-- This file keeps one baseline configuration per dataset.
-- Most sections use global prototype AP: ap_loss_mode=prototype_anchor.
-- SKAB and SensorScope are kept as no-AP baselines because those were the recorded best baseline configs.
+- This file keeps historical baseline configurations for traceability.
+- Current LTFAD-main-clear executes only the clean flatten/train-threshold/random-prototype mainline.
+- Current AP route is fixed to global prototype AP.
+- Current reconstruction, consistency, and AP loss weights are configurable command-line parameters.
+- Current anomaly score is local/prototype disagreement only,
+  with configurable variable_score_reduction: max/top1, top2_mean, top3_mean, top5_mean, or mean.
+- Historical entries below may still mention retired route parameters such as ap_loss_mode,
+  score_source, score_agg, or eval_score_agg. Loss-weight parameters remain configurable.
+- Historical entries that require per_variable prototypes or half-context flatten input are kept for traceability
+  but are intentionally rejected by the clean mainline instead of being silently converted.
 - anormly_ratio is the threshold ratio. Keep it to at most 3 decimal places.
-- AP loss weight can be smaller than 0.001; it is not the threshold.
 - Common defaults unless overridden: seed=42, mode=train, threshold_source=train, lr=0.0002,
   prototype_init_mode=random, prototype_top_k=3, prototype_kmeans_backend=torch_chunked.
 
 
 [SKAB]
-PA_Accuracy = 0.999824
-PA_Precision = 0.999500
-PA_Recall = 1.000000
-PA_F1 = 0.999750
-VUS_ROC = 0.957243
-VUS_PR = 0.974194
-AP = no, ap_loss_mode=none, ap_loss_weight=0.0
-config = flatten, win_size=20, step=1, batch_size=128, prototype_k=80, flatten_conv_channels=64, flatten_use_half_context=False, prototype_weight_mode=temperature, prototype_weight_temperature=0.02, pretrain_encoder_epochs=5, num_epochs=20, local_loss_weight=1.0, prototype_loss_weight=1.0, prototype_consistency_weight=0.1, score_source=diff, score_agg=max, anormly_ratio=0.996
-command = python main.py --dataset SKAB --win_size 20 --step 1 --batch_size 128 --num_epochs 20 --pretrain_encoder_epochs 5 --lr 0.0002 --anormly_ratio 0.996 --threshold_source train --prototype_mode flatten --flatten_conv_channels 64 --prototype_k 80 --prototype_top_k 3 --prototype_weight_mode temperature --prototype_weight_temperature 0.02 --prototype_init_mode random --local_loss_weight 1.0 --prototype_loss_weight 1.0 --prototype_consistency_weight 0.1 --score_source diff --score_agg max --ap_loss_mode none --ap_loss_weight 0.0
+Best_Peak_Source = result/grid_test_skab_nomode_b256/SKAB_summary.csv, run_index=00051
+Best_Peak_PA_Accuracy = 0.999824
+Best_Peak_PA_Precision = 0.999500
+Best_Peak_PA_Recall = 1.000000
+Best_Peak_PA_F1 = 0.999750
+Best_Peak_MCC = 0.999614
+Best_Peak_Raw_F1 = 0.456614
+Best_Peak_Affiliation_Precision = 0.971396
+Best_Peak_Affiliation_Recall = 0.902549
+Best_Peak_R_AUC_ROC = 0.954691
+Best_Peak_R_AUC_PR = 0.972182
+Best_Peak_VUS_ROC = 0.957254
+Best_Peak_VUS_PR = 0.974231
+Best_Peak_Config = flatten, win_size=30, step=1, batch_size=256, prototype_k=120, prototype_top_k=1, flatten_conv_channels=64, prototype_weight_mode=learned_linear, prototype_weight_temperature=1.0, pretrain_encoder_epochs=5, num_epochs=15, lr=0.0002, threshold_source=train, anormly_ratio=0.998, variable_score_reduction=max, ap_loss_weight=0.003
+Best_Peak_PA_F1_Curve = 0.950:0.972763, 0.960:0.977278, 0.970:0.982801, 0.980:0.991326, 0.990:0.995520, 0.995:0.998752, 0.996:0.998752, 0.997:0.999001, 0.998:0.999750, 0.999:0.750781
+Best_Peak_Command = python main.py --dataset SKAB --win_size 30 --step 1 --batch_size 256 --num_epochs 15 --pretrain_encoder_epochs 5 --lr 0.0002 --anormly_ratio 0.998 --threshold_source train --prototype_mode flatten --flatten_conv_channels 64 --prototype_k 120 --prototype_top_k 1 --prototype_weight_mode learned_linear --prototype_weight_temperature 1.0 --prototype_init_mode random --variable_score_reduction max --ap_loss_weight 0.003
+
+Stable_Source = result/grid_test_skab_nomode_b256/SKAB_robust_summary.csv + SKAB_summary.csv, run_index=00005
+Stable_PA_Accuracy = 0.999474
+Stable_PA_Precision = 0.998502
+Stable_PA_Recall = 1.000000
+Stable_PA_F1 = 0.999251
+Stable_MCC = 0.998846
+Stable_Raw_F1 = 0.460415
+Stable_Affiliation_Precision = 0.969483
+Stable_Affiliation_Recall = 0.953606
+Stable_R_AUC_ROC = 0.954388
+Stable_R_AUC_PR = 0.971611
+Stable_VUS_ROC = 0.956945
+Stable_VUS_PR = 0.973659
+Stable_Robust = pa_top3_mean=0.999084, pa_neighbor_min=0.998752, pa_neighbor_mean=0.999084, pa_best_minus_neighbor_min=0.000499, raw_at_best_pa=0.460415
+Stable_Config = flatten, win_size=10, step=1, batch_size=256, prototype_k=100, prototype_top_k=1, flatten_conv_channels=128, prototype_weight_mode=learned_linear, prototype_weight_temperature=1.0, pretrain_encoder_epochs=5, num_epochs=15, lr=0.0002, threshold_source=train, anormly_ratio=0.996, variable_score_reduction=max, ap_loss_weight=0.001
+Stable_PA_F1_Curve = 0.950:0.972290, 0.960:0.984979, 0.970:0.991326, 0.980:0.994283, 0.990:0.998004, 0.995:0.998752, 0.996:0.999251, 0.997:0.999251, 0.998:0.888704, 0.999:0.750781
+Stable_Command = python main.py --dataset SKAB --win_size 10 --step 1 --batch_size 256 --num_epochs 15 --pretrain_encoder_epochs 5 --lr 0.0002 --anormly_ratio 0.996 --threshold_source train --prototype_mode flatten --flatten_conv_channels 128 --prototype_k 100 --prototype_top_k 1 --prototype_weight_mode learned_linear --prototype_weight_temperature 1.0 --prototype_init_mode random --variable_score_reduction max --ap_loss_weight 0.001
 
 
 [GECCO]
@@ -36,15 +67,17 @@ command = python main.py --dataset GECCO --win_size 10 --step 1 --batch_size 128
 
 
 [PUMP]
-PA_Accuracy = 0.998842
-PA_Precision = 0.977288
-PA_Recall = 0.999770
-PA_F1 = 0.988401
-VUS_ROC = 0.987953
-VUS_PR = 0.978187
-AP = global prototype AP, ap_loss_mode=prototype_anchor, ap_loss_weight=0.001, ap_temperature=1.0
-config = flatten, win_size=10, step=1, batch_size=128, prototype_k=80, flatten_conv_channels=64, flatten_use_half_context=False, prototype_weight_mode=learned_linear, prototype_weight_temperature=1.0, pretrain_encoder_epochs=2, num_epochs=10, local_loss_weight=1.0, prototype_loss_weight=1.0, prototype_consistency_weight=0.0, score_source=diff, score_agg=top2_mean, anormly_ratio=0.999
-command = python main.py --dataset PUMP --win_size 10 --step 1 --batch_size 128 --num_epochs 10 --pretrain_encoder_epochs 2 --lr 0.0002 --anormly_ratio 0.999 --threshold_source train --prototype_mode flatten --flatten_conv_channels 64 --prototype_k 80 --prototype_top_k 3 --prototype_weight_mode learned_linear --prototype_weight_temperature 1.0 --prototype_init_mode random --local_loss_weight 1.0 --prototype_loss_weight 1.0 --prototype_consistency_weight 0.0 --score_source diff --score_agg top2_mean --ap_loss_mode prototype_anchor --ap_loss_weight 0.001 --ap_temperature 1.0
+Source = result/pump_variable_topk_probe/topk_variable_detail.csv, run_index=00104, reduction=top3_mean
+PA_Accuracy = 0.998468
+PA_Precision = 0.979072
+PA_Recall = 0.990108
+PA_F1 = 0.984559
+VUS_ROC = 0.941255
+VUS_PR = 0.935014
+Avg6 = 0.971413
+AP = global prototype AP, ap_loss_weight=0.0, ap_temperature=1.0
+config = flatten, win_size=10, step=1, batch_size=256, prototype_k=120, prototype_top_k=3, flatten_conv_channels=64, flatten_use_half_context=False, prototype_weight_mode=temperature, prototype_weight_temperature=0.10, pretrain_encoder_epochs=2, num_epochs=10, local_loss_weight=1.0, prototype_loss_weight=1.0, prototype_consistency_weight=1.0, variable_score_reduction=top3_mean, anormly_ratio=0.999
+command = python main.py --dataset PUMP --win_size 10 --step 1 --batch_size 256 --num_epochs 10 --pretrain_encoder_epochs 2 --lr 0.0002 --anormly_ratio 0.999 --threshold_source train --prototype_mode flatten --flatten_conv_channels 64 --prototype_k 120 --prototype_top_k 3 --prototype_weight_mode temperature --prototype_weight_temperature 0.10 --prototype_init_mode random --local_loss_weight 1.0 --prototype_loss_weight 1.0 --prototype_consistency_weight 1.0 --variable_score_reduction top3_mean --ap_loss_weight 0.0 --ap_temperature 1.0
 
 
 [HAI]
@@ -72,15 +105,44 @@ command = python main.py --dataset WaDi --win_size 10 --step 1 --batch_size 128 
 
 
 [Genesis]
-PA_Accuracy = 0.999072
-PA_Precision = 0.923077
-PA_Recall = 0.960000
-PA_F1 = 0.941176
-VUS_ROC = 0.709083
-VUS_PR = 0.677886
-AP = global prototype AP, ap_loss_mode=prototype_anchor, ap_loss_weight=0.0005, ap_temperature=1.0
-config = flatten, win_size=20, step=1, batch_size=128, prototype_k=50, flatten_conv_channels=64, flatten_use_half_context=False, prototype_weight_mode=learned_linear, prototype_weight_temperature=1.0, pretrain_encoder_epochs=0, num_epochs=20, local_loss_weight=0.5, prototype_loss_weight=1.0, prototype_consistency_weight=0.0, score_source=diff, score_agg=max, anormly_ratio=0.999
-command = python main.py --dataset Genesis --win_size 20 --step 1 --batch_size 128 --num_epochs 20 --pretrain_encoder_epochs 0 --lr 0.0002 --anormly_ratio 0.999 --threshold_source train --prototype_mode flatten --flatten_conv_channels 64 --prototype_k 50 --prototype_top_k 3 --prototype_weight_mode learned_linear --prototype_weight_temperature 1.0 --prototype_init_mode random --local_loss_weight 0.5 --prototype_loss_weight 1.0 --prototype_consistency_weight 0.0 --score_source diff --score_agg max --ap_loss_mode prototype_anchor --ap_loss_weight 0.0005 --ap_temperature 1.0
+Retest_Source = result/grid_test_genesis_temp_sweep_b256_retest_diff_only
+Retest_Script = python scripts/retest_genesis_diff_only.py --workers 2 --resume
+Retest_Notes = 756 trained checkpoints from result/grid_test_genesis_temp_sweep_b256 were re-tested with diff-only anomaly scoring; no retraining.
+
+Best_Peak_Source = result/grid_test_genesis_temp_sweep_b256_retest_diff_only/GENESIS_summary.csv, run_index=00731
+Best_Peak_PA_Accuracy = 0.997808
+Best_Peak_PA_Precision = 0.800000
+Best_Peak_PA_Recall = 0.960000
+Best_Peak_PA_F1 = 0.872727
+Best_Peak_MCC = 0.875319
+Best_Peak_Raw_F1 = 0.253521
+Best_Peak_Affiliation_Precision = 0.806113
+Best_Peak_Affiliation_Recall = 0.942228
+Best_Peak_R_AUC_ROC = 0.675842
+Best_Peak_R_AUC_PR = 0.583857
+Best_Peak_VUS_ROC = 0.708502
+Best_Peak_VUS_PR = 0.616497
+Best_Peak_Config = flatten, win_size=100, step=1, batch_size=256, prototype_k=80, prototype_top_k=3, flatten_conv_channels=64, prototype_weight_mode=temperature, prototype_weight_temperature=0.005, pretrain_encoder_epochs=0, num_epochs=20, lr=0.0002, threshold_source=train, anormly_ratio=0.997, variable_score_reduction=max, ap_loss_weight=0.01
+Best_Peak_PA_F1_Curve = 0.900:0.127389, 0.930:0.178253, 0.950:0.241546, 0.960:0.280899, 0.970:0.354610, 0.980:0.426667, 0.990:0.644295, 0.995:0.774194, 0.996:0.813559, 0.997:0.872727, 0.998:0.000000, 0.999:0.000000
+Best_Peak_Command = python main.py --dataset Genesis --win_size 100 --step 1 --batch_size 256 --num_epochs 20 --pretrain_encoder_epochs 0 --lr 0.0002 --anormly_ratio 0.997 --threshold_source train --prototype_mode flatten --flatten_conv_channels 64 --prototype_k 80 --prototype_top_k 3 --prototype_weight_mode temperature --prototype_weight_temperature 0.005 --prototype_init_mode random --variable_score_reduction max --ap_loss_weight 0.01
+
+Stable_Source = result/grid_test_genesis_temp_sweep_b256_retest_diff_only/GENESIS_robust_summary.csv + GENESIS_summary.csv, run_index=00652
+Stable_PA_Accuracy = 0.997652
+Stable_PA_Precision = 0.786885
+Stable_PA_Recall = 0.960000
+Stable_PA_F1 = 0.864865
+Stable_MCC = 0.868040
+Stable_Raw_F1 = 0.250000
+Stable_Affiliation_Precision = 0.796412
+Stable_Affiliation_Recall = 0.942228
+Stable_R_AUC_ROC = 0.675762
+Stable_R_AUC_PR = 0.577300
+Stable_VUS_ROC = 0.708422
+Stable_VUS_PR = 0.609939
+Stable_Robust = pa_top3_mean=0.862291, pa_neighbor_min=0.857143, pa_neighbor_mean=0.862291, pa_best_minus_neighbor_min=0.007722, raw_at_best_pa=0.250000
+Stable_Config = flatten, win_size=100, step=1, batch_size=256, prototype_k=80, prototype_top_k=3, flatten_conv_channels=96, prototype_weight_mode=temperature, prototype_weight_temperature=0.01, pretrain_encoder_epochs=0, num_epochs=20, lr=0.0002, threshold_source=train, anormly_ratio=0.996, variable_score_reduction=max, ap_loss_weight=0.001
+Stable_PA_F1_Curve = 0.900:0.123916, 0.930:0.176056, 0.950:0.233100, 0.960:0.278552, 0.970:0.363636, 0.980:0.518919, 0.990:0.744186, 0.995:0.857143, 0.996:0.864865, 0.997:0.864865, 0.998:0.000000, 0.999:0.000000
+Stable_Command = python main.py --dataset Genesis --win_size 100 --step 1 --batch_size 256 --num_epochs 20 --pretrain_encoder_epochs 0 --lr 0.0002 --anormly_ratio 0.996 --threshold_source train --prototype_mode flatten --flatten_conv_channels 96 --prototype_k 80 --prototype_top_k 3 --prototype_weight_mode temperature --prototype_weight_temperature 0.01 --prototype_init_mode random --variable_score_reduction max --ap_loss_weight 0.001
 
 
 [SMAP]

@@ -10,7 +10,7 @@ class FlattenPointwiseViewEncoder(nn.Module):
         [B, >=L, M]
 
     Output:
-        [B, M, 2C] or [B, M, 3C] when the half-context branch is enabled.
+        [B, M, 2C]
     """
 
     def __init__(
@@ -21,7 +21,6 @@ class FlattenPointwiseViewEncoder(nn.Module):
         dropout: float = 0.0,
         activation: str = "relu",
         conv_channels: int = 0,
-        use_half_context: bool = False,
     ):
         super().__init__()
         self.num_variables = int(num_variables)
@@ -35,23 +34,13 @@ class FlattenPointwiseViewEncoder(nn.Module):
         self.conv_channels = (
             configured_channels if configured_channels > 0 else max(1, int(embed_dim) // 2)
         )
-        self.use_half_context = bool(use_half_context)
         self.flat_len = self.num_variables * self.history_len
-        self.half_flat_len = max(1, self.flat_len // 2)
         self.flat_context_conv = nn.Conv1d(
             in_channels=1,
             out_channels=self.conv_channels,
             kernel_size=self.flat_len,
             bias=False,
         )
-        self.half_context_conv = None
-        if self.use_half_context:
-            self.half_context_conv = nn.Conv1d(
-                in_channels=1,
-                out_channels=self.conv_channels,
-                kernel_size=self.half_flat_len,
-                bias=False,
-            )
         self.variable_dilated_conv = nn.Conv1d(
             in_channels=1,
             out_channels=self.conv_channels,
@@ -59,17 +48,14 @@ class FlattenPointwiseViewEncoder(nn.Module):
             dilation=self.num_variables,
             bias=False,
         )
-        self.output_dim = (2 + int(self.use_half_context)) * self.conv_channels
+        self.output_dim = 2 * self.conv_channels
 
         del activation
         self.dropout = nn.Dropout(float(dropout))
         self._init_weights()
 
     def _init_weights(self):
-        modules = [self.flat_context_conv, self.variable_dilated_conv]
-        if self.half_context_conv is not None:
-            modules.append(self.half_context_conv)
-        for module in modules:
+        for module in [self.flat_context_conv, self.variable_dilated_conv]:
             nn.init.normal_(module.weight, mean=0.0, std=0.01)
             if module.bias is not None:
                 nn.init.zeros_(module.bias)
@@ -98,19 +84,11 @@ class FlattenPointwiseViewEncoder(nn.Module):
         full_context = full_context.transpose(1, 2).contiguous()
         full_context = torch.flip(full_context, dims=(1,))
 
-        contexts = [full_context]
-        if self.half_context_conv is not None:
-            half_context = self.half_context_conv(x_flat)[..., : self.num_variables]
-            half_context = half_context.transpose(1, 2).contiguous()
-            half_context = torch.flip(half_context, dims=(1,))
-            contexts.append(half_context)
-
         variable_context = self.variable_dilated_conv(x_flat)[..., : self.num_variables]
         variable_context = variable_context.transpose(1, 2).contiguous()
         variable_context = torch.flip(variable_context, dims=(1,))
-        contexts.append(variable_context)
 
-        features = torch.cat(contexts, dim=-1)
+        features = torch.cat([full_context, variable_context], dim=-1)
         return features.reshape(batch_size, self.num_variables, self.output_dim)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:

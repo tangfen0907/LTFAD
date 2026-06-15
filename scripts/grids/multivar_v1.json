@@ -1,0 +1,144 @@
+{
+  "description": "First multivariate search grid. AP loss weight is intentionally not tunable in v1.",
+  "datasets": [
+    "SKAB",
+    "GECCO",
+    "PUMP",
+    "HAI",
+    "WADI",
+    "Genesis",
+    "SMAP",
+    "SWAT",
+    "PSM",
+    "MSL",
+    "SMD"
+  ],
+  "global_grid": {
+    "seed": [42],
+    "lr": [0.0002],
+    "prototype_top_k": [3]
+  },
+  "dataset_grid": {
+    "SKAB": {
+      "win_size": [20],
+      "batch_size": [128],
+      "num_epochs": [20],
+      "pretrain_encoder_epochs": [5],
+      "prototype_k": [80],
+      "flatten_conv_channels": [64],
+      "prototype_weight_mode": ["temperature"],
+      "prototype_weight_temperature": [0.02],
+      "anormly_ratio": [0.995, 0.996, 0.997]
+    },
+    "GECCO": {
+      "win_size": [10, 20],
+      "batch_size": [128],
+      "num_epochs": [10],
+      "pretrain_encoder_epochs": [0],
+      "prototype_k": [50, 80],
+      "flatten_conv_channels": [64],
+      "prototype_weight_mode": ["learned_linear"],
+      "prototype_weight_temperature": [1.0],
+      "anormly_ratio": [0.994, 0.995, 0.996]
+    },
+    "PUMP": {
+      "win_size": [10, 20],
+      "batch_size": [128],
+      "num_epochs": [10],
+      "pretrain_encoder_epochs": [0, 2],
+      "prototype_k": [80, 100],
+      "flatten_conv_channels": [64],
+      "prototype_weight_mode": ["learned_linear"],
+      "prototype_weight_temperature": [1.0],
+      "anormly_ratio": [0.998, 0.999]
+    },
+    "HAI": {
+      "win_size": [10],
+      "batch_size": [128],
+      "num_epochs": [5, 10],
+      "pretrain_encoder_epochs": [0, 3],
+      "prototype_k": [50, 80],
+      "flatten_conv_channels": [64],
+      "prototype_weight_mode": ["learned_linear"],
+      "prototype_weight_temperature": [1.0],
+      "anormly_ratio": [0.993, 0.994, 0.995]
+    },
+    "WADI": {
+      "win_size": [10, 20],
+      "batch_size": [128],
+      "num_epochs": [10],
+      "pretrain_encoder_epochs": [0],
+      "prototype_k": [80, 100],
+      "flatten_conv_channels": [64],
+      "prototype_weight_mode": ["learned_linear"],
+      "prototype_weight_temperature": [1.0],
+      "anormly_ratio": [0.996, 0.997, 0.998]
+    },
+    "Genesis": {
+      "win_size": [20],
+      "batch_size": [128],
+      "num_epochs": [10, 20],
+      "pretrain_encoder_epochs": [0],
+      "prototype_k": [50, 80],
+      "flatten_conv_channels": [64],
+      "prototype_weight_mode": ["learned_linear"],
+      "prototype_weight_temperature": [1.0],
+      "anormly_ratio": [0.998, 0.999]
+    },
+    "SMAP": {
+      "win_size": [20],
+      "batch_size": [128],
+      "num_epochs": [5, 10],
+      "pretrain_encoder_epochs": [0],
+      "prototype_k": [80, 100],
+      "flatten_conv_channels": [64],
+      "prototype_weight_mode": ["learned_linear"],
+      "prototype_weight_temperature": [1.0],
+      "anormly_ratio": [0.975, 0.985, 0.995]
+    },
+    "SWAT": {
+      "win_size": [10, 20],
+      "batch_size": [128],
+      "num_epochs": [5, 10],
+      "pretrain_encoder_epochs": [0],
+      "prototype_k": [50, 80],
+      "flatten_conv_channels": [64],
+      "prototype_weight_mode": ["learned_linear"],
+      "prototype_weight_temperature": [1.0],
+      "anormly_ratio": [0.998, 0.999]
+    },
+    "PSM": {
+      "win_size": [20],
+      "batch_size": [128],
+      "num_epochs": [10],
+      "pretrain_encoder_epochs": [0],
+      "prototype_k": [80, 100],
+      "flatten_conv_channels": [64, 96],
+      "prototype_weight_mode": ["learned_linear"],
+      "prototype_weight_temperature": [1.0],
+      "anormly_ratio": [0.979, 0.989, 0.995]
+    },
+    "MSL": {
+      "win_size": [10, 20],
+      "batch_size": [128],
+      "num_epochs": [10],
+      "pretrain_encoder_epochs": [0],
+      "prototype_k": [80, 100],
+      "flatten_conv_channels": [64],
+      "prototype_weight_mode": ["temperature"],
+      "prototype_weight_temperature": [0.02, 0.05],
+      "anormly_ratio": [0.987, 0.992, 0.997]
+    },
+    "SMD": {
+      "win_size": [20],
+      "batch_size": [128],
+      "num_epochs": [5, 10],
+      "pretrain_encoder_epochs": [0],
+      "prototype_k": [50, 80],
+      "flatten_conv_channels": [64],
+      "prototype_weight_mode": ["learned_linear"],
+      "prototype_weight_temperature": [1.0],
+      "anormly_ratio": [0.995, 0.998]
+    }
+  }
+}

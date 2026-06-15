@@ -1,16 +1,1 @@
-Current verified / stable commands, all thresholds use at most 3 decimals.
-
-Genesis stable soft AP:
-D:\ProgramData\anaconda3\envs\fukan\python.exe main.py --dataset Genesis --prototype_mode flatten --flatten_conv_channels 64 --prototype_k 50 --prototype_top_k 3 --prototype_weight_mode learned_linear --prototype_weight_temperature 1.0 --prototype_init_mode random --pretrain_encoder_epochs 0 --num_epochs 20 --prototype_consistency_weight 0.0 --score_agg max --eval_score_agg max --ap_loss_mode prototype_anchor --ap_loss_weight 0.0005 --ap_temperature 1.0 --anormly_ratio 0.996
-
-PUMP verified soft AP:
-D:\ProgramData\anaconda3\envs\fukan\python.exe main.py --dataset PUMP --prototype_mode flatten --flatten_conv_channels 64 --prototype_k 80 --prototype_top_k 3 --prototype_weight_mode learned_linear --prototype_weight_temperature 1.0 --prototype_init_mode random --pretrain_encoder_epochs 2 --num_epochs 10 --prototype_consistency_weight 0.0 --score_agg top3_mean --eval_score_agg top2_mean --ap_loss_mode prototype_anchor --ap_loss_weight 0.001 --ap_temperature 1.0 --anormly_ratio 0.999
-
-SMAP verified soft AP:
-D:\ProgramData\anaconda3\envs\fukan\python.exe main.py --dataset SMAP --batch_size 128 --prototype_mode per_variable --prototype_k 100 --prototype_top_k 3 --prototype_weight_mode learned_linear --prototype_weight_temperature 1.0 --prototype_init_mode random --pretrain_encoder_epochs 0 --num_epochs 5 --prototype_consistency_weight 0.1 --prototype_hub_loss_weight 0.0 --score_agg max --eval_score_agg max --ap_loss_mode prototype_anchor --ap_loss_weight 0.001 --ap_temperature 1.0 --anormly_ratio 0.975
-
-WaDi verified soft AP:
-D:\ProgramData\anaconda3\envs\fukan\python.exe main.py --dataset WaDi --prototype_mode flatten --flatten_conv_channels 64 --prototype_k 80 --prototype_top_k 3 --prototype_weight_mode learned_linear --prototype_weight_temperature 1.0 --prototype_init_mode random --pretrain_encoder_epochs 0 --num_epochs 10 --prototype_consistency_weight 0.0 --score_agg top3_mean --eval_score_agg top3_mean --ap_loss_mode prototype_anchor --ap_loss_weight 0.005 --ap_temperature 1.0 --anormly_ratio 0.997
-
-SKAB best stable no AP:
-D:\ProgramData\anaconda3\envs\fukan\python.exe main.py --dataset SKAB --prototype_mode flatten --flatten_conv_channels 64 --prototype_k 80 --prototype_top_k 3 --prototype_weight_mode temperature --prototype_weight_temperature 0.02 --prototype_init_mode random --pretrain_encoder_epochs 5 --num_epochs 20 --prototype_consistency_weight 0.1 --score_agg top2_mean --eval_score_agg max --ap_loss_mode none --ap_loss_weight 0.0 --anormly_ratio 0.996
+python main.py --mode test --dataset PUMP --anormly_ratio 0.995

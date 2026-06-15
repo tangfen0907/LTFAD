@@ -1,5 +1,7 @@
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
+
 
 from model.pointwise_view_encoder import FlattenPointwiseViewEncoder
 
@@ -13,27 +15,10 @@ def build_activation(name):
     raise ValueError(f"Unsupported activation: {name}")
 
 
-def normalize_prototype_weight_mode(mode):
-    key = str(mode or "learned_linear").strip().lower()
-    aliases = {
-        "linear": "learned_linear",
-        "learned": "learned_linear",
-        "softmax": "temperature",
-        "temp": "temperature",
-    }
-    key = aliases.get(key, key)
-    if key not in {"learned_linear", "temperature"}:
-        raise ValueError("prototype_weight_mode should be 'learned_linear' or 'temperature'.")
-    return key
-
-
-def compute_topk_weights(relative_distances, weight_net, mode, temperature):
-    mode = normalize_prototype_weight_mode(mode)
-    if mode == "learned_linear":
-        logits = weight_net(relative_distances.unsqueeze(-1)).squeeze(-1)
-    else:
-        logits = -relative_distances / max(float(temperature), 1e-6)
-    return torch.softmax(logits, dim=-1)
+def compute_topk_weights(relative_distances, log_weight_scale):
+    weight_scale = torch.exp(log_weight_scale)
+    logits = -weight_scale * relative_distances
+    return torch.softmax(logits, dim=-1), weight_scale
 
 
 def normalize_prototype_top_k(top_k, num_prototypes):
@@ -46,28 +31,23 @@ class SharedPrototypeMemory(nn.Module):
         num_prototypes=50,
         embed_dim=128,
         prototype_top_k=3,
-        prototype_weight_mode="learned_linear",
-        prototype_weight_temperature=1.0,
     ):
         super().__init__()
         self.num_prototypes = int(num_prototypes)
         self.embed_dim = int(embed_dim)
         self.top_k = normalize_prototype_top_k(prototype_top_k, self.num_prototypes)
-        self.prototype_weight_mode = normalize_prototype_weight_mode(prototype_weight_mode)
-        self.prototype_weight_temperature = max(float(prototype_weight_temperature), 1e-6)
         if self.num_prototypes <= 0:
             raise ValueError("num_prototypes must be > 0")
         if self.embed_dim <= 0:
             raise ValueError("embed_dim must be > 0")
 
         self.prototypes = nn.Parameter(torch.empty(self.num_prototypes, self.embed_dim))
-        self.weight_net = nn.Linear(1, 1)
+        self.log_weight_scale = nn.Parameter(torch.tensor(3.0))
         nn.init.normal_(self.prototypes, mean=0.0, std=0.02)
-        nn.init.constant_(self.weight_net.weight, -1.0)
-        nn.init.zeros_(self.weight_net.bias)
         self.last_topk_indices = None
         self.last_topk_distances = None
         self.last_topk_weights = None
+        self.last_topk_weight_scale = None
 
     def forward(self, z):
         if z.dim() not in {2, 3}:
@@ -95,11 +75,9 @@ class SharedPrototypeMemory(nn.Module):
             sorted=True,
         )
         relative_distances = top_distances - top_distances[..., :1]
-        top_weights = compute_topk_weights(
+        top_weights, top_weight_scale = compute_topk_weights(
             relative_distances,
-            self.weight_net,
-            self.prototype_weight_mode,
-            self.prototype_weight_temperature,
+            self.log_weight_scale,
         )
 
         top_prototypes = self.prototypes[top_indices]
@@ -110,6 +88,7 @@ class SharedPrototypeMemory(nn.Module):
         self.last_topk_indices = top_indices.detach()
         self.last_topk_distances = top_distances.detach()
         self.last_topk_weights = top_weights.detach()
+        self.last_topk_weight_scale = top_weight_scale.detach()
         return z_proto, nearest_idx, min_distances
 
 
@@ -124,24 +103,15 @@ class PointwisePrototypeModel(nn.Module):
         recon_hidden_dim=0,
         prototype_k=50,
         prototype_top_k=3,
-        prototype_mode="flatten",
-        prototype_weight_mode="learned_linear",
-        prototype_weight_temperature=1.0,
         flatten_conv_channels=0,
-        flatten_use_half_context=False,
     ):
         super().__init__()
         input_dim = int(input_dim)
         embed_dim = int(embed_dim)
         self.win_size = int(win_size)
-        prototype_mode = str(prototype_mode or "flatten").strip().lower()
-        if prototype_mode != "flatten":
-            raise ValueError("Only prototype_mode='flatten' is supported.")
-        self.prototype_mode = "flatten"
-        prototype_weight_mode = normalize_prototype_weight_mode(prototype_weight_mode)
-        prototype_weight_temperature = max(float(prototype_weight_temperature), 1e-6)
-        prototype_top_k = normalize_prototype_top_k(prototype_top_k, prototype_k)
         self.input_dim = input_dim
+
+        prototype_top_k = normalize_prototype_top_k(prototype_top_k, prototype_k)
 
         self.encoder = FlattenPointwiseViewEncoder(
             num_variables=input_dim,
@@ -150,15 +120,12 @@ class PointwisePrototypeModel(nn.Module):
             dropout=float(dropout),
             activation=activation,
             conv_channels=flatten_conv_channels,
-            use_half_context=flatten_use_half_context,
         )
         latent_dim = int(self.encoder.output_dim)
         self.prototype_memory = SharedPrototypeMemory(
             num_prototypes=int(prototype_k),
             embed_dim=latent_dim,
             prototype_top_k=prototype_top_k,
-            prototype_weight_mode=prototype_weight_mode,
-            prototype_weight_temperature=prototype_weight_temperature,
         )
         self.embed_dim = int(latent_dim)
         hidden_dim = int(recon_hidden_dim) if int(recon_hidden_dim) > 0 else embed_dim
