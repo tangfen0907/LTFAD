@@ -1,75 +1,54 @@
 import os
 
-from utils.score import normalize_variable_score_reduction
-
-
-VIEW_FALLBACK_PRESET = {"win_size": 10}
-
-
-DATASET_VIEW_PRESETS = {
-    "WADI": {"win_size": 10},
-    "PUMP": {"win_size": 10},
-    "MSL": {"win_size": 10},
-    "HAI": {"win_size": 10},
-    "GECCO": {"win_size": 20},
-    "GENESIS": {"win_size": 20},
-    "SMAP": {"win_size": 20},
-    "SKAB": {"win_size": 20},
-    "SMD": {"win_size": 20},
-}
+from utils.score import (
+    normalize_horizon_score_reduction,
+    normalize_variable_score_reduction,
+)
 
 
 MINIMAL_DEFAULTS = {
-    "win_size": None,
-    "step": 1,
-    "batch_size": 128,
+    "seed": 42,
+    "mode": "train",
+    "device": "cuda",
+    "use_gpu": True,
+    "enable_tf32": False,
+    "cudnn_benchmark": True,
+    "deterministic": False,
     "num_workers": 0,
     "pin_memory": True,
-    "num_epochs": 3,
-    "pretrain_encoder_epochs": 0,
-    "lr": 1e-4,
-    "input_c": 0,
-    "embed_dim": 128,
-    "dropout": 0.1,
-    "activation": "relu",
-    "recon_hidden_dim": 0,
-    "prototype_k": 50,
-    "prototype_top_k": 3,
-    "flatten_conv_channels": 0,
-    "local_loss_weight": 1.0,
-    "prototype_loss_weight": 1.0,
-    "prototype_consistency_weight": 1.0,
-    "ap_loss_weight": 1.0,
-    "ap_temperature": 1.0,
-    "variable_score_reduction": "max",
-    "dataset": "Genesis",
+    "dataset": "GECCO",
     "data_path": "",
     "index": 0,
+    "input_c": 0,
+    "win_size": 20,
+    "pred_len": 1,
+    "step": 1,
+    "batch_size": 128,
+    "num_epochs": 3,
+    "lr": 1e-4,
     "anormly_ratio": 0.995,
     "threshold_sweep": None,
     "threshold_source": "train",
-    "prototype_mode": "flatten",
-    "prototype_init_mode": "random",
-    "flatten_use_half_context": False,
+    "dense_channels": 64,
+    "dilated_channels": 64,
+    "dense_kernel_t": 0,
+    "dilated_kernel_t": 0,
+    "dilation_t": 2,
+    "mask_ratio": 0.2,
+    "agreement_weight": 0.1,
+    "horizon_score_reduction": "mean",
+    "variable_score_reduction": "max",
+    "dropout": 0.1,
+    "activation": "relu",
     "model_save_path": "checkpoints",
     "checkpoint_name": "",
     "result_root": "result",
     "result_dir": "",
     "result_csv_path": "",
-    "device": "cuda",
-    "use_gpu": True,
-    "enable_tf32": False,
-    "cudnn_benchmark": False,
-    "collapse_eps": 1e-6,
-    "seed": 42,
+    "log_path": "",
+    "log_to_file": True,
+    "train_only": False,
 }
-
-
-def dataset_view_preset(dataset):
-    dataset_key = str(dataset).upper()
-    if dataset_key in DATASET_VIEW_PRESETS:
-        return dataset_key, DATASET_VIEW_PRESETS[dataset_key]
-    return "TTSAD_BASE", VIEW_FALLBACK_PRESET
 
 
 def normalize_bool(value):
@@ -101,16 +80,6 @@ def normalize_threshold_sweep(value):
     return sorted(dict.fromkeys(ratios))
 
 
-def _as_float(cfg, key, default=0.0, lower=None):
-    value = cfg.get(key, default)
-    if value is None:
-        value = default
-    value = float(value)
-    if lower is not None:
-        value = max(float(lower), value)
-    cfg[key] = value
-
-
 def _as_int(cfg, key, default=0, lower=None):
     value = cfg.get(key, default)
     if value is None:
@@ -121,86 +90,112 @@ def _as_int(cfg, key, default=0, lower=None):
     cfg[key] = value
 
 
+def _as_float(cfg, key, default=0.0, lower=None):
+    value = cfg.get(key, default)
+    if value is None:
+        value = default
+    value = float(value)
+    if lower is not None:
+        value = max(float(lower), value)
+    cfg[key] = value
+
+
 def build_solver_config(config):
-    # Only keep the current mainline keys. Legacy-route keys are accepted
-    # only when they describe this route; incompatible values are rejected.
     cfg = dict(MINIMAL_DEFAULTS)
-    for key in MINIMAL_DEFAULTS.keys():
-        if key in config:
-            cfg[key] = config[key]
+    for key, value in dict(config).items():
+        if key in cfg:
+            cfg[key] = value
 
-    _as_int(cfg, "prototype_k", 50, lower=1)
-    _as_int(cfg, "prototype_top_k", 3, lower=1)
-    cfg["prototype_top_k"] = min(int(cfg["prototype_top_k"]), int(cfg["prototype_k"]))
+    for key in [
+        "seed",
+        "index",
+        "input_c",
+        "win_size",
+        "pred_len",
+        "step",
+        "batch_size",
+        "num_epochs",
+        "num_workers",
+        "dense_channels",
+        "dilated_channels",
+        "dense_kernel_t",
+        "dilated_kernel_t",
+        "dilation_t",
+    ]:
+        lower = 0 if key in {
+            "input_c",
+            "dense_kernel_t",
+            "dilated_kernel_t",
+            "num_epochs",
+            "num_workers",
+        } else 1
+        _as_int(cfg, key, MINIMAL_DEFAULTS[key], lower=lower)
 
-    configured_flatten_channels = int(cfg.get("flatten_conv_channels", 0) or 0)
-    cfg["flatten_conv_channels"] = (
-        configured_flatten_channels
-        if configured_flatten_channels > 0
-        else max(1, int(cfg.get("embed_dim", 128)) // 2)
-    )
+    # win_size is N: both branches must contain exactly N sampled points.
+    # Keep the old kernel flags only as checked compatibility aliases so a
+    # stale command cannot silently go back to a 10-vs-5 point comparison.
+    sample_points = int(cfg["win_size"])
+    for key in ("dense_kernel_t", "dilated_kernel_t"):
+        configured = int(cfg[key])
+        if configured not in {0, sample_points}:
+            raise ValueError(
+                f"{key}={configured} conflicts with win_size=N={sample_points}; "
+                "dense and dilated branches must both sample N points"
+            )
+        cfg[key] = sample_points
+    cfg["sample_points"] = sample_points
+    cfg["context_span"] = (sample_points - 1) * int(cfg["dilation_t"]) + 1
 
-    _as_float(cfg, "local_loss_weight", 1.0, lower=0.0)
-    _as_float(cfg, "prototype_loss_weight", 1.0, lower=0.0)
-    _as_float(cfg, "prototype_consistency_weight", 1.0, lower=0.0)
-    _as_float(cfg, "ap_loss_weight", 1.0, lower=0.0)
-    _as_float(cfg, "ap_temperature", 1.0, lower=1e-6)
-    cfg["variable_score_reduction"] = normalize_variable_score_reduction(
-        cfg.get("variable_score_reduction", "max")
-    )
+    for key, default in [
+        ("lr", 1e-4),
+        ("anormly_ratio", 0.995),
+        ("dropout", 0.1),
+        ("mask_ratio", 0.2),
+        ("agreement_weight", 0.1),
+    ]:
+        _as_float(cfg, key, default, lower=0.0)
 
-    _as_int(cfg, "pretrain_encoder_epochs", 0, lower=0)
-    _as_int(cfg, "num_epochs", 3, lower=0)
-    _as_int(cfg, "batch_size", 128, lower=1)
-    _as_int(cfg, "step", 1, lower=1)
-    _as_int(cfg, "num_workers", 0, lower=0)
-    _as_float(cfg, "lr", 1e-4, lower=0.0)
-    _as_float(cfg, "anormly_ratio", 0.995)
+    if cfg["mask_ratio"] >= 1.0:
+        raise ValueError("mask_ratio must satisfy 0 <= mask_ratio < 1")
+
     cfg["threshold_sweep"] = normalize_threshold_sweep(cfg.get("threshold_sweep"))
-
-    preset_name, preset = dataset_view_preset(cfg.get("dataset", ""))
-    cfg["view_preset"] = preset_name
-    if cfg.get("win_size") is None:
-        cfg["win_size"] = preset["win_size"]
-    _as_int(cfg, "win_size", preset["win_size"], lower=1)
-
-    if not cfg.get("data_path"):
-        cfg["data_path"] = cfg["dataset"]
 
     threshold_source = str(cfg.get("threshold_source", "train")).strip().lower()
     if threshold_source == "combined":
         threshold_source = "train_test"
     if threshold_source != "train":
-        raise ValueError("clear mainline computes thresholds from train scores only.")
+        raise ValueError("RFPD-AD computes thresholds from train scores only; use threshold_source=train.")
     cfg["threshold_source"] = "train"
 
-    if str(cfg.get("prototype_mode", "flatten")).strip().lower() != "flatten":
-        raise ValueError("clear mainline supports only prototype_mode=flatten.")
-    cfg["prototype_mode"] = "flatten"
+    cfg["horizon_score_reduction"] = normalize_horizon_score_reduction(
+        cfg.get("horizon_score_reduction", "mean")
+    )
+    cfg["variable_score_reduction"] = normalize_variable_score_reduction(
+        cfg.get("variable_score_reduction", "max")
+    )
 
-    if str(cfg.get("prototype_init_mode", "random")).strip().lower() != "random":
-        raise ValueError("clear mainline supports only prototype_init_mode=random.")
-    cfg["prototype_init_mode"] = "random"
+    cfg["pin_memory"] = normalize_bool(cfg.get("pin_memory", True))
+    cfg["use_gpu"] = normalize_bool(cfg.get("use_gpu", True))
+    cfg["enable_tf32"] = normalize_bool(cfg.get("enable_tf32", False))
+    cfg["cudnn_benchmark"] = normalize_bool(cfg.get("cudnn_benchmark", True))
+    cfg["deterministic"] = normalize_bool(cfg.get("deterministic", False))
+    if cfg["deterministic"]:
+        cfg["cudnn_benchmark"] = False
+    cfg["log_to_file"] = normalize_bool(cfg.get("log_to_file", True))
+    cfg["train_only"] = normalize_bool(cfg.get("train_only", False))
 
-    cfg["flatten_use_half_context"] = normalize_bool(cfg.get("flatten_use_half_context", False))
-    if cfg["flatten_use_half_context"]:
-        raise ValueError("clear mainline supports only flatten_use_half_context=False.")
-
-    if not bool(cfg.get("use_gpu", True)):
+    if not cfg.get("data_path"):
+        cfg["data_path"] = cfg["dataset"]
+    if not cfg["use_gpu"]:
         cfg["device"] = "cpu"
 
     if not cfg.get("result_dir"):
-        cfg["result_dir"] = os.path.join(str(cfg.get("result_root", "result")), str(cfg["data_path"]))
+        cfg["result_dir"] = os.path.join(str(cfg["result_root"]), str(cfg["data_path"]))
     if not cfg.get("result_csv_path"):
         cfg["result_csv_path"] = os.path.join(cfg["result_dir"], f"{cfg['data_path']}.csv")
+    if not cfg.get("log_path"):
+        cfg["log_path"] = os.path.join(cfg["result_dir"], f"{cfg['data_path']}.log")
     if not cfg.get("model_save_path") or cfg.get("model_save_path") == "checkpoints":
         cfg["model_save_path"] = os.path.join(cfg["result_dir"], "checkpoints")
-
-    cfg["pin_memory"] = bool(cfg.get("pin_memory", True))
-    cfg["use_gpu"] = bool(cfg.get("use_gpu", True))
-    cfg["enable_tf32"] = bool(cfg.get("enable_tf32", False))
-    cfg["cudnn_benchmark"] = bool(cfg.get("cudnn_benchmark", False))
-    _as_float(cfg, "collapse_eps", 1e-6, lower=0.0)
-    _as_int(cfg, "seed", 42)
 
     return cfg

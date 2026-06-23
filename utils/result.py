@@ -35,23 +35,6 @@ def print_label_score_stats(scores, labels):
         print("abnormal score mean/median: nan / nan")
 
 
-def print_collapse_diagnostics(train_scores, test_scores, train_stats, test_stats, collapse_eps=1e-6):
-    train_score_std = float(np.std(train_scores))
-    test_score_std = float(np.std(test_scores))
-    z_local_std = float(test_stats["z_local_std"])
-    z_proto_std = float(test_stats["z_proto_std"])
-
-    print(f"z_local std: {z_local_std:.6f}")
-    print(f"z_proto std: {z_proto_std:.6f}")
-
-    if train_score_std < collapse_eps or test_score_std < collapse_eps:
-        print("[CollapseWarning] reconstruction score std is close to 0; scores may have collapsed.")
-    if train_stats["z_local_std"] < collapse_eps or z_local_std < collapse_eps:
-        print("[CollapseWarning] z_local std is close to 0; local encoder may have collapsed.")
-    if train_stats["z_proto_std"] < collapse_eps or z_proto_std < collapse_eps:
-        print("[CollapseWarning] z_proto std is close to 0; prototype memory may have collapsed.")
-
-
 def _csv_value(value):
     if isinstance(value, np.generic):
         return value.item()
@@ -66,29 +49,30 @@ def write_result_csv(result, config, result_dir, result_csv_path):
 
     row = {
         "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
+        "model": "RFPD-AD",
         "dataset": config.get("dataset"),
         "data_path": config.get("data_path"),
         "index": config.get("index"),
         "win_size": config.get("win_size"),
+        "pred_len": config.get("pred_len"),
         "step": config.get("step"),
-        "prototype_k": config.get("prototype_k"),
-        "prototype_top_k": config.get("prototype_top_k"),
-        "prototype_mode": "flatten",
-        "prototype_init_mode": config.get("prototype_init_mode"),
-        "flatten_conv_channels": config.get("flatten_conv_channels"),
-        "flatten_use_half_context": config.get("flatten_use_half_context"),
-        "training_loss": "local_mse+prototype_mse+consistency_mse+ap",
-        "ap_loss_route": "global_only",
-        "local_loss_weight": config.get("local_loss_weight"),
-        "prototype_loss_weight": config.get("prototype_loss_weight"),
-        "prototype_consistency_weight": config.get("prototype_consistency_weight"),
-        "ap_loss_weight": config.get("ap_loss_weight"),
-        "ap_temperature": config.get("ap_temperature"),
-        "score_route": "local_prototype_diff",
-        "variable_score_reduction": config.get("variable_score_reduction", "max"),
+        "sample_points": config.get("sample_points", config.get("win_size")),
+        "context_span": config.get("context_span"),
+        "dense_channels": config.get("dense_channels"),
+        "dilated_channels": config.get("dilated_channels"),
+        "dense_kernel_t": config.get("sample_points", config.get("win_size")),
+        "dilated_kernel_t": config.get("sample_points", config.get("win_size")),
+        "dilation_t": config.get("dilation_t"),
+        "mask_ratio": config.get("mask_ratio"),
+        "masked_points": config.get("masked_points"),
+        "mask_granularity": config.get("mask_granularity"),
+        "agreement_weight": config.get("agreement_weight"),
+        "horizon_score_reduction": config.get("horizon_score_reduction"),
+        "variable_score_reduction": config.get("variable_score_reduction"),
+        "dropout": config.get("dropout"),
+        "activation": config.get("activation"),
         "batch_size": config.get("batch_size"),
         "num_epochs": config.get("num_epochs"),
-        "pretrain_encoder_epochs": config.get("pretrain_encoder_epochs"),
         "lr": config.get("lr"),
         "anormly_ratio": result.get("anormly_ratio", config.get("anormly_ratio")),
         "threshold_source": config.get("threshold_source", "train"),

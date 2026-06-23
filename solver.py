@@ -6,28 +6,15 @@ import torch
 from torch.utils.data import DataLoader
 
 from data_factory.data_loader import get_loader_segment
-from model.prototype_model import PointwisePrototypeModel
+from model.rfpd_ad import RFPDAD
 from utils.config import build_solver_config
-from utils.loss import (
-    prototype_anchor_ap_loss,
-    reconstruction_loss,
-    training_loss,
-)
-from utils.prototype import (
-    print_prototype_usage_diagnostics,
-    print_random_prototype_initialization,
-)
+from utils.loss import prediction_loss
 from utils.result import (
-    print_collapse_diagnostics,
     print_label_score_stats,
     print_score_stats,
     write_result_csv,
 )
-from utils.score import (
-    embedding_std,
-    score_from_reconstruction,
-    target_from_window,
-)
+from utils.score import score_from_prediction_discrepancy
 
 try:
     from tqdm.auto import tqdm
@@ -36,7 +23,7 @@ except Exception:
 
 
 def progress_bar(iterable, **kwargs):
-    if os.environ.get("LTFAD_DISABLE_TQDM", "0") == "1":
+    if os.environ.get("RFPD_DISABLE_TQDM", "0") == "1":
         return iterable
     if tqdm is None:
         return iterable
@@ -44,15 +31,7 @@ def progress_bar(iterable, **kwargs):
 
 
 class Solver(object):
-    """Training and evaluation solver for the current mainline model.
-
-    Mainline assumptions:
-    - flatten encoder only
-    - random prototype initialization only
-    - no k-means, hub loss, or legacy contrastive routes
-    - threshold is always computed from train scores
-    - anomaly score is local/prototype reconstruction disagreement with configurable variable reduction
-    """
+    """Training and evaluation solver for RFPD-AD."""
 
     def __init__(self, config):
         cfg = build_solver_config(config)
@@ -88,8 +67,11 @@ class Solver(object):
             pass
 
     def _loader_win_size(self):
-        # Flatten encoder uses one additional step so the model can reconstruct the last point.
-        return int(self.win_size) + 1
+        return self._history_span() + int(self.pred_len)
+
+    def _history_span(self):
+        """Raw history needed to select N points at the requested dilation."""
+        return (int(self.win_size) - 1) * int(self.dilation_t) + 1
 
     def _build_loaders(self):
         data_root = os.path.join("dataset", self.data_path)
@@ -148,17 +130,25 @@ class Solver(object):
         return inferred
 
     def _build_model(self):
-        self.model = PointwisePrototypeModel(
+        self.model = RFPDAD(
             input_dim=self.input_c,
-            embed_dim=self.embed_dim,
-            win_size=self.win_size,
+            history_len=self._history_span(),
+            sample_points=self.win_size,
+            pred_len=self.pred_len,
+            dense_channels=self.dense_channels,
+            dilated_channels=self.dilated_channels,
+            dilation_t=self.dilation_t,
+            mask_ratio=self.mask_ratio,
             dropout=self.dropout,
             activation=self.activation,
-            recon_hidden_dim=self.recon_hidden_dim,
-            prototype_k=self.prototype_k,
-            prototype_top_k=self.prototype_top_k,
-            flatten_conv_channels=self.flatten_conv_channels,
         ).to(self.device)
+        self.sample_points = int(self.model.sample_points)
+        self.context_span = int(self.model.history_len)
+        self.masked_points = int(self.model.masked_points)
+        self.config["sample_points"] = self.sample_points
+        self.config["context_span"] = self.context_span
+        self.config["masked_points"] = self.masked_points
+        self.config["mask_granularity"] = "time_variable_point"
         self.optimizer = torch.optim.Adam(self.model.parameters(), lr=self.lr)
 
     def _checkpoint_path(self):
@@ -168,11 +158,10 @@ class Solver(object):
         return os.path.join(self.model_save_path, checkpoint_name)
 
     def _checkpoint_name_prefix(self):
-        topk_suffix = "" if int(self.prototype_top_k) == 3 else f"_top{int(self.prototype_top_k)}"
-        channels = int(self.flatten_conv_channels)
         return (
-            f"pointwise_{self.dataset}_proto_flatten_last_shared_"
-            f"c{channels}_k{int(self.prototype_k)}{topk_suffix}"
+            f"rfpd_{self.dataset}_N{self.sample_points}_H{int(self.pred_len)}_"
+            f"m{int(self.dense_channels)}_n{int(self.dilated_channels)}_"
+            f"dil{int(self.dilation_t)}_mask{float(self.mask_ratio):g}"
         )
 
     def _latest_checkpoint_path(self):
@@ -201,129 +190,46 @@ class Solver(object):
         if not os.path.exists(path):
             raise FileNotFoundError(f"checkpoint not found: {path}")
         state_dict = torch.load(path, map_location=self.device)
-        try:
-            self.model.load_state_dict(state_dict)
-        except RuntimeError:
-            result = self.model.load_state_dict(state_dict, strict=False)
-            allowed_missing = {
-                "prototype_memory.log_weight_scale",
-            }
-            allowed_unexpected = {
-                "prototype_memory.log_weight_scale",
-            }
-            missing = set(result.missing_keys)
-            unexpected = set(result.unexpected_keys)
-            if missing <= allowed_missing and unexpected <= allowed_unexpected:
-                missing_text = ", ".join(sorted(missing))
-                unexpected_text = ", ".join(sorted(unexpected))
-                print(
-                    "[Checkpoint] legacy prototype weighting keys differ "
-                    f"(missing: {missing_text or 'none'}; "
-                    f"unexpected: {unexpected_text or 'none'}); using initialized weighting"
-                )
-            else:
-                raise
+        self.model.load_state_dict(state_dict)
         print(f"[Checkpoint] loaded from {path}")
 
-    def _make_local_view(self, x):
-        return x
+    def _split_history_target(self, x):
+        history_len = self._history_span()
+        pred_len = int(self.pred_len)
+        expected = history_len + pred_len
+        if x.dim() != 3:
+            raise ValueError(f"Expected window [B,L+H,M], got {tuple(x.shape)}")
+        if int(x.size(1)) < expected:
+            raise ValueError(f"Expected at least {expected} time steps, got {int(x.size(1))}")
+        history = x[:, :history_len, :]
+        target = x[:, history_len:history_len + pred_len, :]
+        return history, target
 
-    def _forward_loss(self, x, include_ap=True):
-        x_local = self._make_local_view(x)
-        target = target_from_window(x)
-        z_local, z_proto, xhat_local, xhat_proto = self.model(x_local)
+    def _forward_loss(self, x):
+        history, target = self._split_history_target(x)
+        pred_dense, pred_dilated = self.model(history)
 
-        local_loss = reconstruction_loss(xhat_local, target)
-        proto_loss = reconstruction_loss(xhat_proto, target)
-        consistency_loss = reconstruction_loss(xhat_local, xhat_proto)
+        loss_dense = prediction_loss(pred_dense, target)
+        loss_dilated = prediction_loss(pred_dilated, target)
+        loss_agreement = prediction_loss(pred_dense, pred_dilated)
+        loss = loss_dense + loss_dilated + float(self.agreement_weight) * loss_agreement
 
-        ap_loss = x.new_tensor(0.0)
-        if bool(include_ap):
-            ap_loss = prototype_anchor_ap_loss(
-                z_local,
-                self.model.prototype_memory.prototypes,
-                temperature=float(self.ap_temperature),
-            )
-
-        loss = training_loss(
-            local_loss,
-            proto_loss,
-            consistency_loss,
-            ap_loss,
-            local_loss_weight=float(self.local_loss_weight),
-            prototype_loss_weight=float(self.prototype_loss_weight),
-            prototype_consistency_weight=float(self.prototype_consistency_weight),
-            ap_loss_weight=float(self.ap_loss_weight),
-        )
-        score = score_from_reconstruction(
-            xhat_local,
-            xhat_proto,
+        score = score_from_prediction_discrepancy(
+            pred_dense,
+            pred_dilated,
+            horizon_score_reduction=self.horizon_score_reduction,
             variable_score_reduction=self.variable_score_reduction,
         )
-        return loss, score, z_local, z_proto, ap_loss
-
-    def _forward_local_pretrain_loss(self, x):
-        x_local = self._make_local_view(x)
-        target = target_from_window(x)
-        z_local = self.model.encode_local(x_local)
-        xhat_local = self.model.reconstruct(z_local)
-        local_loss = reconstruction_loss(xhat_local, target)
-        score = ((xhat_local - target) ** 2).max(dim=-1).values
-        return local_loss, score, z_local
-
-    def _pretrain_encoder(self):
-        total_epochs = int(self.pretrain_encoder_epochs)
-        if total_epochs <= 0:
-            return
-
-        print("\n========== Encoder local reconstruction pretraining ==========")
-        for epoch in range(1, total_epochs + 1):
-            start_time = time.time()
-            self.model.train()
-            losses = []
-            scores = []
-            z_local_stds = []
-
-            train_iter = progress_bar(
-                self.train_loader,
-                desc=f"Pretrain {epoch:03d}/{total_epochs:03d}",
-                leave=True,
-                dynamic_ncols=True,
-            )
-            for input_data, _ in train_iter:
-                x = input_data.float().to(self.device)
-                self.optimizer.zero_grad()
-                loss, score, z_local = self._forward_local_pretrain_loss(x)
-                loss.backward()
-                self.optimizer.step()
-
-                losses.append(float(loss.item()))
-                scores.append(score.detach().cpu().numpy())
-                z_local_stds.append(embedding_std(z_local))
-                if hasattr(train_iter, "set_postfix"):
-                    train_iter.set_postfix(
-                        local_loss=f"{float(loss.item()):.6f}",
-                        recon_score=f"{float(score.detach().mean().item()):.6f}",
-                    )
-
-            epoch_scores = np.concatenate(scores, axis=0) if scores else np.array([])
-            print(
-                f"Pretrain {epoch:03d}/{total_epochs:03d} | "
-                f"local_loss={np.mean(losses):.6f} | "
-                f"recon_score_mean={np.mean(epoch_scores):.6f} | "
-                f"recon_score_std={np.std(epoch_scores):.6f} | "
-                f"z_local_std={np.mean(z_local_stds):.6f} | "
-                f"time={time.time() - start_time:.2f}s"
-            )
+        return loss, score, loss_dense, loss_dilated, loss_agreement
 
     def _train_one_epoch(self, epoch):
         start_time = time.time()
         self.model.train()
         losses = []
-        ap_losses = []
+        dense_losses = []
+        dilated_losses = []
+        agreement_losses = []
         scores = []
-        z_local_stds = []
-        z_proto_stds = []
 
         train_iter = progress_bar(
             self.train_loader,
@@ -332,63 +238,48 @@ class Solver(object):
             dynamic_ncols=True,
         )
         for input_data, _ in train_iter:
-            x = input_data.float().to(self.device)
+            x = input_data.float().to(self.device, non_blocking=True)
 
             self.optimizer.zero_grad()
-            loss, score, z_local, z_proto, ap_loss = self._forward_loss(x)
+            loss, score, loss_dense, loss_dilated, loss_agreement = self._forward_loss(x)
             loss.backward()
             self.optimizer.step()
 
             losses.append(float(loss.item()))
-            ap_losses.append(float(ap_loss.detach().item()))
+            dense_losses.append(float(loss_dense.detach().item()))
+            dilated_losses.append(float(loss_dilated.detach().item()))
+            agreement_losses.append(float(loss_agreement.detach().item()))
             scores.append(score.detach().cpu().numpy())
-            z_local_stds.append(embedding_std(z_local))
-            z_proto_stds.append(embedding_std(z_proto))
 
             if hasattr(train_iter, "set_postfix"):
                 train_iter.set_postfix(
                     loss=f"{float(loss.item()):.6f}",
                     score=f"{float(score.detach().mean().item()):.6f}",
-                    ap=f"{float(ap_loss.detach().item()):.6f}",
                 )
 
-        epoch_scores = np.concatenate(scores, axis=0) if scores else np.array([])
+        epoch_scores = np.concatenate(scores, axis=0) if scores else np.array([0.0])
         print(
             f"Epoch {epoch:03d}/{int(self.num_epochs):03d} | "
             f"loss={np.mean(losses):.6f} | "
-            f"ap_loss={np.mean(ap_losses):.6f} | "
+            f"dense_loss={np.mean(dense_losses):.6f} | "
+            f"dilated_loss={np.mean(dilated_losses):.6f} | "
+            f"agreement_loss={np.mean(agreement_losses):.6f} | "
             f"score_mean={np.mean(epoch_scores):.6f} | "
             f"score_std={np.std(epoch_scores):.6f} | "
-            f"z_local_std={np.mean(z_local_stds):.6f} | "
-            f"z_proto_std={np.mean(z_proto_stds):.6f} | "
             f"time={time.time() - start_time:.2f}s"
         )
 
     def train(self):
-        self._pretrain_encoder()
-        print_random_prototype_initialization(self.model)
-        print("\n========== Pointwise last-point reconstruction training ==========")
-
+        print("\n========== RFPD-AD training ==========")
         for epoch in range(1, int(self.num_epochs) + 1):
             self._train_one_epoch(epoch)
-
         self._save_checkpoint()
-        print_prototype_usage_diagnostics(
-            model=self.model,
-            train_loader=self.train_loader,
-            device=self.device,
-            prototype_k=self.prototype_k,
-            make_local_view=self._make_local_view,
-            progress_bar=progress_bar,
-        )
 
     @torch.no_grad()
     def score_loader(self, loader, return_labels=False, desc="score"):
         self.model.eval()
         all_scores = []
         all_labels = []
-        z_local_stds = []
-        z_proto_stds = []
 
         score_iter = progress_bar(
             loader,
@@ -397,33 +288,25 @@ class Solver(object):
             dynamic_ncols=True,
         )
         for input_data, labels in score_iter:
-            x = input_data.float().to(self.device)
-            _, score, z_local, z_proto, _ = self._forward_loss(x, include_ap=False)
+            x = input_data.float().to(self.device, non_blocking=True)
+            _, score, _, _, _ = self._forward_loss(x)
             all_scores.append(score.detach().cpu().numpy())
-            z_local_stds.append(embedding_std(z_local))
-            z_proto_stds.append(embedding_std(z_proto))
 
             if hasattr(score_iter, "set_postfix"):
                 score_iter.set_postfix(score=f"{float(score.detach().mean().item()):.6f}")
 
             if return_labels:
                 label_values = labels[:, -1]
+                if label_values.dim() > 1:
+                    reduce_dims = tuple(range(1, label_values.dim()))
+                    label_values = torch.amax(label_values, dim=reduce_dims)
                 all_labels.append(label_values.detach().cpu().numpy())
 
         scores = np.concatenate(all_scores, axis=0).reshape(-1)
         labels = None
         if return_labels:
             labels = np.concatenate(all_labels, axis=0).reshape(-1)
-
-        stats = {
-            "z_local_std": float(np.mean(z_local_stds)) if z_local_stds else 0.0,
-            "z_proto_std": float(np.mean(z_proto_stds)) if z_proto_stds else 0.0,
-        }
-        return scores, labels, stats
-
-    def _compute_threshold(self, train_scores):
-        threshold_quantile = float(self.anormly_ratio)
-        return np.quantile(train_scores, threshold_quantile)
+        return scores, labels
 
     def _threshold_ratios(self):
         sweep = getattr(self, "threshold_sweep", None)
@@ -493,14 +376,13 @@ class Solver(object):
         if load_model:
             self.load_checkpoint()
 
-        score_target = "last-point"
-        print(f"\n========== Pointwise {score_target} reconstruction evaluation ({score_target} score) ==========")
-        train_scores, _, train_stats = self.score_loader(
+        print("\n========== RFPD-AD prediction-discrepancy evaluation ==========")
+        train_scores, _ = self.score_loader(
             self.train_loader,
             return_labels=False,
             desc="Scoring train",
         )
-        test_scores, test_labels, test_stats = self.score_loader(
+        test_scores, test_labels = self.score_loader(
             self.test_loader,
             return_labels=True,
             desc="Scoring test",
@@ -509,13 +391,6 @@ class Solver(object):
         print_score_stats("train", train_scores)
         print_score_stats("test", test_scores)
         print_label_score_stats(test_scores, test_labels)
-        print_collapse_diagnostics(
-            train_scores=train_scores,
-            test_scores=test_scores,
-            train_stats=train_stats,
-            test_stats=test_stats,
-            collapse_eps=self.collapse_eps,
-        )
 
         score_stats = {
             "score_mean": float(np.mean(test_scores)),

@@ -1,41 +1,57 @@
-# Python
+# cache
 __pycache__/
 *.pyc
 *.pyo
 *.pyd
 
-# Dataset files
-dataset/*
-!dataset/README.md
+# dataset / data files
+dataset/
 data/
+datasets/
 *.npy
 *.npz
+*.csv
+*.xlsx
+*.xls
 *.mat
+*.pkl
+*.pickle
 *.h5
 *.hdf5
 
-# Results / logs / checkpoints
+stircpt/
+
+# results / outputs
 result/
-run_logs/
+results/
+output/
+outputs/
+runs/
+logs/
+*.log
+
+# papers / private writing
+论文/
+paper/
+papers/
+
+# temporary
+tmp/
+temp/
+*.tmp
+
+# model checkpoints
 checkpoints/
+checkpoint/
 *.pt
 *.pth
 *.ckpt
-*.log
+*.onnx
 
-# Build
-dist/
-build/
-*.egg-info/
-
-# Experiment tables
-*.xlsx
-~$*.xlsx
+# environment / secrets
+.env
+auth.json
 
 # IDE
 .vscode/
 .idea/
-
-# System
-.DS_Store
-Thumbs.db

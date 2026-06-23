@@ -1,11 +1,16 @@
 import torch
 
 
-VARIABLE_SCORE_REDUCTIONS = {"max", "top2_mean", "top3_mean", "top5_mean", "mean"}
+HORIZON_SCORE_REDUCTIONS = {"last", "mean", "max"}
+VARIABLE_SCORE_REDUCTIONS = {"max", "mean", "top3_mean", "top5_mean"}
 
 
-def target_from_window(x):
-    return x[:, -1, :]
+def normalize_horizon_score_reduction(reduction):
+    key = str(reduction or "mean").strip().lower()
+    if key not in HORIZON_SCORE_REDUCTIONS:
+        allowed = ", ".join(sorted(HORIZON_SCORE_REDUCTIONS))
+        raise ValueError(f"horizon_score_reduction should be one of: {allowed}.")
+    return key
 
 
 def normalize_variable_score_reduction(reduction):
@@ -16,39 +21,54 @@ def normalize_variable_score_reduction(reduction):
     }
     key = aliases.get(key, key)
     if key not in VARIABLE_SCORE_REDUCTIONS:
-        allowed = ", ".join(["max/top1", "top2_mean", "top3_mean", "top5_mean", "mean"])
+        allowed = ", ".join(["max/top1", "mean", "top3_mean", "top5_mean"])
         raise ValueError(f"variable_score_reduction should be one of: {allowed}.")
     return key
 
 
-def variable_max_score(diff):
-    if diff.dim() != 2:
-        raise ValueError(f"Expected variable-wise score tensor [B,M], got {tuple(diff.shape)}")
-    return diff.max(dim=-1).values
+def _reduce_horizon(diff, reduction):
+    reduction = normalize_horizon_score_reduction(reduction)
+    if reduction == "last":
+        return diff[:, -1, :]
+    if reduction == "mean":
+        return diff.mean(dim=1)
+    if reduction == "max":
+        return diff.max(dim=1).values
+    raise AssertionError(f"Unhandled horizon reduction: {reduction}")
 
 
-def variable_reduce_score(diff, reduction="max"):
-    if diff.dim() != 2:
-        raise ValueError(f"Expected variable-wise score tensor [B,M], got {tuple(diff.shape)}")
-
+def _reduce_variables(diff, reduction):
     reduction = normalize_variable_score_reduction(reduction)
     if reduction == "max":
-        return variable_max_score(diff)
+        return diff.max(dim=-1).values
     if reduction == "mean":
         return diff.mean(dim=-1)
 
     top_k = int(reduction.removeprefix("top").removesuffix("_mean"))
-    top_k = min(top_k, diff.size(-1))
+    top_k = min(top_k, int(diff.size(-1)))
     return diff.topk(k=top_k, dim=-1).values.mean(dim=-1)
 
 
-def score_from_reconstruction(xhat_local, xhat_proto, variable_score_reduction="max"):
-    """Anomaly score: diff only, reduced across variables by the configured rule."""
-    return variable_reduce_score((xhat_local - xhat_proto) ** 2, variable_score_reduction)
+def score_from_prediction_discrepancy(
+    pred_dense,
+    pred_dilated,
+    horizon_score_reduction="mean",
+    variable_score_reduction="max",
+):
+    if pred_dense.shape != pred_dilated.shape:
+        raise ValueError(
+            "prediction tensors must have the same shape, got "
+            f"{tuple(pred_dense.shape)} and {tuple(pred_dilated.shape)}"
+        )
+    if pred_dense.dim() != 3:
+        raise ValueError(f"Expected predictions [B,H,M], got {tuple(pred_dense.shape)}")
+
+    diff = (pred_dense - pred_dilated) ** 2
+    diff = _reduce_horizon(diff, horizon_score_reduction)
+    return _reduce_variables(diff, variable_score_reduction)
 
 
-def embedding_std(z):
-    z = z.detach().reshape(-1, z.size(-1))
-    if z.size(0) <= 1:
+def tensor_std(value):
+    if value.numel() <= 1:
         return 0.0
-    return float(z.std(dim=0, unbiased=False).mean().item())
+    return float(value.detach().reshape(-1).std(unbiased=False).item())
